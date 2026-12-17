@@ -214,6 +214,49 @@ def campaigns():
     return dict(sorted(out.items(), key=lambda t: (t[1]['status'] == 'IN_PROGRESS', t[0])))   # running campaigns last, so they win over paused ones for a lead in both
 
 
+# Leads whose connection request is still open from the campaigns paused on 2026-12-17. HeyReach allows no message after a later connection check,
+# so every run moves the ones that accepted from their waiting list into the "AI M1" campaign of the same sender (message 1 after 3 hours).
+# (sender account, waiting list, M1 campaign)
+INVITES = [
+    (272373, 1339429, 831730),   # Max Stanley AI Invited
+    (272373, 1339434, 831729),   # Max Stanley AI Invited (Operators)
+    (272530, 1339437, 831744),   # Adnaan Rakhda AI Invited
+    (272372, 1339435, 831731),   # Zeejah Qazilbash AI Invited (Operators)
+    (272371, 1339436, 831732),   # Anas Syed AI Invited
+    (272530, 1339438, 831741),   # Adnaan Rakhda AI Invited (Operators)
+    (272372, 1339440, 831733),   # Zeejah Qazilbash AI Invited
+    (272371, 1339442, 831756),   # Anas Syed AI Invited (Operators)
+]
+
+
+def feed_invites(dry=False):
+    nets = {}
+    for acc, pool, cid in INVITES:
+        try:
+            if acc not in nets:
+                net, p = set(), 0
+                while True:
+                    d = hr('/MyNetwork/GetMyNetworkForSender', {'pageNumber': p, 'pageSize': 100, 'senderId': acc})
+                    net.update(str(i.get('linkedin_id')) for i in d.get('items') or []); p += 1
+                    if not d.get('items') or p * 100 >= d.get('totalCount', 0): break
+                nets[acc] = net
+            waiting = [i for i in pages('/list/GetLeadsFromList', {'listId': pool}) if str(i.get('linkedin_id')) in nets[acc]]
+            if not waiting: continue
+            have = {str((i.get('linkedInUserProfile') or {}).get('linkedin_id')) for i in pages('/campaign/GetLeadsFromCampaign', {'campaignId': cid})}
+            for i in waiting:
+                if str(i['linkedin_id']) in have: continue
+                cv = hr('/inbox/GetConversationsV2', {'filters': {'linkedInAccountIds': [acc], 'campaignIds': [], 'searchString': '', 'leadLinkedInId': '', 'leadProfileUrl': i['profileUrl']}, 'offset': 0, 'limit': 10})
+                if any('I just made a presentation' in (m.get('body') or '') for c in cv.get('items') or [] for m in c.get('messages') or []): continue
+                if dry: say('would move accepted lead to message 1:', i['profileUrl'], cid); continue
+                r = hr('/campaign/AddLeadsToCampaignV2', {'campaignId': cid, 'resumeFinishedCampaign': True, 'accountLeadPairs': [{'linkedInAccountId': acc, 'lead': {
+                    'profileUrl': i['profileUrl'], 'firstName': i.get('firstName') or '', 'lastName': i.get('lastName') or '', 'companyName': i.get('companyName') or '', 'position': i.get('position') or '',
+                    'customUserFields': [{'name': f['name'], 'value': f['value']} for f in i.get('customFields') or [] if f.get('value')]}}]})
+                if not (r.get('addedLeadsCount') or r.get('updatedLeadsCount')): raise RuntimeError('lead not added: %s %s' % (i['profileUrl'], json.dumps(r)[:200]))
+                say('accepted lead moved to message 1:', i['profileUrl'], cid)
+        except Exception as e:
+            alert('moving accepted invites into campaign %s failed, retried next run: %s' % (cid, str(e)[-200:]))
+
+
 def connected_leads(camps, every=None):
     """{linkedin id: facts} for every lead in the live campaigns whose connection is accepted or pre-existing.
     every (dict) gets EVERY campaign lead: lid -> {campaign, list, url, msg_status, first, last} (for the slug rule)."""
@@ -481,6 +524,7 @@ def main():
         state = json.load(open(STATE, encoding='utf-8')) if os.path.exists(STATE) else {}
         allmap = json.load(open(LEADMAP, encoding='utf-8')) if os.path.exists(LEADMAP) else {}
         load_old_specs()
+        feed_invites(a.dry)
         camps = campaigns()
         say('live SharePay deck campaigns:', {k: v['name'] for k, v in camps.items()} or 'none')
         every = {}

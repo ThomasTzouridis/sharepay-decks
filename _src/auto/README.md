@@ -13,6 +13,7 @@ Every run, for every live HeyReach campaign `SharePay | <Sender>` (workspace key
 
 Copy variants (Thomas 2026-11-16): campaigns named `SharePay | <Sender> (Operators)` build with spec `"copy": "split"` (split the bill only),
 campaigns named `SharePay | <Sender>` (e-commerce) build with the original forwarding copy. Texts live in `_src/build.py` (O_HEADS, P_SUPERDRY, P_ASDA).
+- Since 2026-12-17 the campaigns are the `SharePay | <Sender> AI ...` set (agentic checkout copy, no brand names): `AI` = not invited yet, `AI M1` = accepted, message 1 next, `AI M2` to `AI M5` = continue at that message. `AI Invited` are waiting lists of leads whose invite was still open; `feed_invites()` in sp_poll.py moves them into `AI M1` once they accept. Never resume the old `SharePay | <Sender>` campaigns, leads would get messages twice. The case study slide is gone from all decks.
 
 Files: `sp_poll_state.json` (build status per slug), `sp_leads.json` (lead map), `sp_poll.lock`, logs in `runs/` (ignored).
 
