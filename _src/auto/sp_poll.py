@@ -211,7 +211,7 @@ def campaigns():
         ops = re.search(r'\(\s*operators\s*\)\s*$', m.group(1), re.I)   # operator campaigns get the split-only deck copy
         out[c['id']] = {'name': c.get('name') or '', 'sender': re.sub(r'\s*\([^)]*\)\s*$', '', m.group(1)), 'copy': 'split' if ops else '', 'list': c.get('linkedInUserListId'),
                         'status': c.get('status') or ''}
-    return out
+    return dict(sorted(out.items(), key=lambda t: (t[1]['status'] == 'IN_PROGRESS', t[0])))   # running campaigns last, so they win over paused ones for a lead in both
 
 
 def connected_leads(camps, every=None):
@@ -227,7 +227,8 @@ def connected_leads(camps, every=None):
             if lid and every is not None:
                 every[lid] = {'campaign': cid, 'list': c['list'], 'url': pr.get('profileUrl') or '', 'linkedin_id': str(pr.get('linkedin_id') or ''), 'msg_status': i.get('leadMessageStatus') or 'None',
                               'first': (pr.get('firstName') or '').strip(), 'last': (pr.get('lastName') or '').strip()}
-            if lid and st not in NOT_CONNECTED and CONNECTED.search(st):
+            # a lead found connected by the sequence's own connection check keeps connection status None, message 1 sent is the proof
+            if lid and ((st not in NOT_CONNECTED and CONNECTED.search(st)) or (i.get('leadMessageStatus') or 'None') in ('MessageSent', 'MessageReply')):
                 out[lid] = {'status': st, 'campaign': cid, 'campaign_name': c['name'], 'sender': i.get('linkedInSenderFullName') or c['sender'],
                             'copy': c['copy'], 'list': c['list'], 'url': pr.get('profileUrl') or '',
                             'first': (pr.get('firstName') or '').strip(), 'last': (pr.get('lastName') or '').strip(),
