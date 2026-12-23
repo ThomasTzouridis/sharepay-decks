@@ -1,5 +1,7 @@
 # SharePay decks: the automatic per-lead pipeline (live 2026-11-14, hub server)
 
+**Private repo, public links (HARD RULE, Thomas 2026-12-23):** the GitHub repo is always private, the deck links always open for anyone without a login. Needs GitHub Pro on `ThomasTzouridis`. Steps and current status per repo: `Desktop\Presentations\README.md`, section "Private repo, public links".
+
 Hub job `sharepay_decks` (AIOS `automations/mac-hub/jobs/sharepay_decks.py`, every 30 min) runs `~/sp-decks/_src/auto/sp_poll.py`
 on automation-hub-01. Port of the VistaMails poller (`Presentations/Vistamails/_src/auto/vm_poll.py`).
 
